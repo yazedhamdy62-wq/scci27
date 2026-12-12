@@ -14,7 +14,7 @@ const CREW=[
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,smooth=t=>t*t*(3-2*t);
 const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],bay=(c,r)=>(B[(r&3)*4+(c&3)]+.5)/16;
-const rgb=(r,g,b)=>(255<<24)|(b<<16)|(g<<8)|r,BONE=rgb(233,216,172),BLOOD=rgb(194,69,44),NIGHT=rgb(18,33,35);
+const rgb=(r,g,b)=>(255<<24)|(b<<16)|(g<<8)|r,BONE=rgb(233,216,172),BLOOD=rgb(194,69,44),NIGHT=rgb(18,33,35),INK=rgb(42,24,12);
 const main=document.getElementById('crew'),intro=document.querySelector('.intro'),end=document.getElementById('end');
 const cv=document.getElementById('chain'),ctx=cv.getContext('2d');
 let W,H,img,buf,raf=0;
@@ -80,6 +80,29 @@ CREW.forEach((p,i)=>{
  sh.querySelector('h2').textContent=p.name;sh.querySelector('.role').textContent=p.role;sh.querySelector('.bio').textContent=p.bio;
  main.appendChild(a);cards.push(c);
 });
+/* ---- nets: every member is bagged in a rope net, gathered into a knot on top, like a catch ---- */
+const NS='http://www.w3.org/2000/svg',el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+function drawNets(){
+ const rope='#2a180c',pw=innerWidth<700?16:30,pt=64,pb=28;
+ document.querySelectorAll('.card').forEach((a,i)=>{
+  a.querySelector('svg.net')?.remove();
+  const w=a.offsetWidth,h=a.offsetHeight,Wn=w+pw*2,Hn=h+pt+pb,top=38,r=46,m=26;
+  const svg=el('svg',{class:'net',width:Wn,height:Hn,viewBox:`0 0 ${Wn} ${Hn}`,'aria-hidden':'true'});
+  svg.style.cssText=`left:${-pw}px;top:${-pt}px`;
+  const body=`M${r},${top} H${Wn-r} Q${Wn},${top} ${Wn},${top+r} V${Hn-r-6} Q${Wn},${Hn} ${Wn-r},${Hn} H${r} Q0,${Hn} 0,${Hn-r-6} V${top+r} Q0,${top} ${r},${top} Z`;
+  const defs=el('defs',{}),pat=el('pattern',{id:'mesh'+i,width:m,height:m,patternUnits:'userSpaceOnUse',patternTransform:'rotate(0)'}),cp=el('clipPath',{id:'bag'+i});
+  pat.append(el('path',{d:`M0 0L${m} ${m}M${m} 0L0 ${m}`,stroke:rope,'stroke-width':1.7,opacity:.62,fill:'none'}),el('circle',{cx:m/2,cy:m/2,r:2.3,fill:rope,opacity:.85}),el('circle',{cx:0,cy:0,r:2.3,fill:rope,opacity:.85}),el('circle',{cx:m,cy:0,r:2.3,fill:rope,opacity:.85}),el('circle',{cx:0,cy:m,r:2.3,fill:rope,opacity:.85}),el('circle',{cx:m,cy:m,r:2.3,fill:rope,opacity:.85}));
+  cp.append(el('path',{d:body}));defs.append(pat,cp);svg.append(defs);
+  svg.append(el('rect',{x:0,y:top,width:Wn,height:Hn-top,fill:`url(#mesh${i})`,'clip-path':`url(#bag${i})`}));
+  svg.append(el('path',{d:body,fill:'none',stroke:rope,'stroke-width':4,'stroke-linejoin':'round'}));
+  /* drawstring ropes pulled up into one knot */
+  const ax=Wn/2,ay=8;
+  for(const x of [r+8,Wn*.3,Wn*.5,Wn*.7,Wn-r-8])svg.append(el('path',{d:`M${x} ${top} Q${(x+ax)/2} ${(top+ay)/2+6} ${ax} ${ay+8}`,fill:'none',stroke:rope,'stroke-width':3,'stroke-linecap':'round'}));
+  svg.append(el('circle',{cx:ax,cy:ay+8,r:9,fill:rope}),el('circle',{cx:ax,cy:ay,r:7,fill:'none',stroke:rope,'stroke-width':3.5}));
+  a.append(svg);
+ });
+}
+drawNets();
 function card(c,now){
  if(c.dead||!c.dots.length)return false;
  const r=c.cv.getBoundingClientRect();
@@ -103,15 +126,18 @@ function card(c,now){
 }
 
 /* ---- chain: the home page's dotted links, hanging down the page and reacting to the pointer ---- */
-let pitch,cs,cx,span,CH=[],t0=0,lastSy=-1,ax,aH,ANC=[],SEA,TW;
-function tpl(face){
- const hw=face?.9:.3,L=1.42,w=Math.ceil(hw*pitch/cs),h=Math.ceil(L*pitch/cs),out=[];
- for(let r=0;r<h;r++)for(let q=0;q<w;q++){
-  const u=(r+.5)/h*L-L/2,v=(q+.5)/w*hw-hw/2,d=Math.hypot(Math.max(Math.abs(u)-(L-hw)/2,0),v);
-  const k=face?(d-(hw/2-.105))/.105:d/(hw/2)*.98;
+let pitch,cs,cx,span,CH=[],t0=0,lastSy=-1,ax,aH,ANC=[],SEA,CHART,TW;
+/* one chain link, sampled exactly like the home page (link space, pitch = 1) */
+function linkDots(face,cell){
+ const out=[],len=1.42,h=face?.9:.3,t=.21;
+ for(let r=0,v=-h/2;v<=h/2;v+=cell,r++)for(let c=0,u=-len/2;u<=len/2;u+=cell,c++){
+  let k;
+  if(face){const d=Math.hypot(Math.max(Math.abs(u)-(len-h)/2,0),v)-(h/2-t/2);k=d/(t/2)}
+  else{const d=Math.hypot(Math.max(Math.abs(u)-(len-h)/2,0),v);k=d/(h/2)*.98}
   if(Math.abs(k)>1)continue;
-  const nz=Math.sqrt(1-k*k),lit=clamp(1-Math.abs(k+(v<0?.35:-.35)*(face&&Math.abs(v)<.2?-1:1))*1.1,0,1);
-  if(clamp(1.05-lit*.8*nz,.2,1)>bay(q,r))out.push({du:(r-h/2)*cs,dv:(q-w/2)*cs});
+  const nz=Math.sqrt(1-k*k),lit=clamp(1-Math.hypot(k+(v<0?.35:-.35)*(face&&Math.abs(v)<.2?-1:1),0)*1.1,0,1);
+  const dens=clamp(1.05-lit*.8*nz,.2,1);
+  if(dens>bay8(c,r))out.push({u,v});
  }
  return out;
 }
@@ -139,38 +165,54 @@ function anchorDots(cell){
  }
  return out;
 }
-/* night sea: soft blotches, scale pattern, vignette, grain (same recipe as the home page) */
-function sea(){
+/* backdrops, copied from the home page: night sea and the old chart (compass roses, stains, vignette, grain) */
+function paint(chart){
  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d',{willReadFrequently:true});
- let k=7;const rnd=()=>(k=(k*16807)%2147483647)/2147483647;
- g.fillStyle='#122123';g.fillRect(0,0,W,H);
- for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H,r=30+rnd()*220,q=g.createRadialGradient(x,y,0,x,y,r),tone=rnd()<.5?'40,74,72':'4,10,12';
+ let n=7;const rnd=()=>(n=(n*16807)%2147483647)/2147483647;
+ g.fillStyle=chart?'#d8bd85':'#122123';g.fillRect(0,0,W,H);
+ for(let i=0;i<70;i++){const x=rnd()*W,y=rnd()*H,r=30+rnd()*220,q=g.createRadialGradient(x,y,0,x,y,r),tone=chart?(rnd()<.6?'140,96,40':'244,226,178'):(rnd()<.5?'40,74,72':'4,10,12');
   q.addColorStop(0,`rgba(${tone},.16)`);q.addColorStop(1,`rgba(${tone},0)`);g.fillStyle=q;g.fillRect(x-r,y-r,r*2,r*2)}
- g.lineWidth=1;g.strokeStyle='rgba(233,216,172,.09)';
- for(let y=H*.62,row=0;y<H+20;y+=22,row++)for(let x=(row%2)*30-30;x<W+30;x+=60){g.beginPath();g.arc(x,y,22,Math.PI*1.15,Math.PI*1.85);g.stroke()}
+ g.lineWidth=1;
+ if(chart){
+  g.strokeStyle='rgba(90,55,20,.24)';
+  for(const [x,y] of [[W*.8,H*.22],[W*.12,H*.84]]){
+   for(let i=0;i<32;i++){const a=i*Math.PI/16;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(a)*W*1.5,y+Math.sin(a)*W*1.5);g.stroke()}
+   for(const r of [34,42]){g.beginPath();g.arc(x,y,r,0,7);g.stroke()}
+   g.fillStyle='rgba(90,55,20,.4)';
+   for(let i=0;i<8;i++){const a=i*Math.PI/4,l=i%2?30:58;g.beginPath();g.moveTo(x+Math.cos(a)*l,y+Math.sin(a)*l);g.lineTo(x+Math.cos(a+1.4)*8,y+Math.sin(a+1.4)*8);g.lineTo(x,y);g.fill()}
+  }
+ }else{
+  g.strokeStyle='rgba(233,216,172,.09)';
+  for(let y=H*.62,row=0;y<H+20;y+=22,row++)for(let x=(row%2)*30-30;x<W+30;x+=60){g.beginPath();g.arc(x,y,22,Math.PI*1.15,Math.PI*1.85);g.stroke()}
+ }
  const v=g.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.6);
- v.addColorStop(0,'rgba(20,8,0,0)');v.addColorStop(1,'rgba(0,0,0,.55)');g.fillStyle=v;g.fillRect(0,0,W,H);
+ v.addColorStop(0,'rgba(20,8,0,0)');v.addColorStop(1,chart?'rgba(70,35,5,.55)':'rgba(0,0,0,.55)');g.fillStyle=v;g.fillRect(0,0,W,H);
  const d=g.getImageData(0,0,W,H);
- for(let i=0;i<d.data.length;i+=4){const n=(rnd()-.5)*10;d.data[i]+=n;d.data[i+1]+=n;d.data[i+2]+=n}
+ for(let i=0;i<d.data.length;i+=4){const k=(rnd()-.5)*(chart?20:10);d.data[i]+=k;d.data[i+1]+=k;d.data[i+2]+=k}
  return new Uint32Array(d.data.buffer);
 }
 function build(){
  W=cv.width=cv.clientWidth;H=cv.height=cv.clientHeight;img=ctx.createImageData(W,H);buf=new Uint32Array(img.data.buffer);
- pitch=W<700?64:88;cs=Math.max(3,Math.round(pitch*.034));cx=W<700?26:Math.round(W/2);
- const L=2*Math.ceil((H+4*pitch)/(2*pitch)),f=tpl(true),e=tpl(false);span=L*pitch;CH=[];
- for(let j=0;j<L;j++)for(const d of j&1?e:f)CH.push(Object.assign({j,du:d.du,dv:d.dv},mk()));
+ /* same chain as the home page: same link size, same dot grid, same dot size */
+ pitch=clamp(Math.min(W,H)*.12,58,108);cs=Math.max(3,Math.round(pitch*.034));cx=Math.round(W/2);
+ const lc=Math.max(.028,3.4/pitch),L=2*Math.ceil((H+4*pitch)/(2*pitch)),f=linkDots(true,lc),e=linkDots(false,lc);span=L*pitch;CH=[];
+ for(let j=0;j<L;j++)for(const d of j&1?e:f)CH.push(Object.assign({j,du:d.u*pitch,dv:d.v*pitch},mk()));
+ /* edge-on links sit in front of the rings, like on the home page */
+ CH.sort((a,b)=>(a.j*pitch+a.du)-(b.j*pitch+b.du));
+ /* cards keep the same distance from the chain as the home page */
+ if(W>=700)document.documentElement.style.setProperty('--gap',Math.round(pitch*.6+34)+'px');else document.documentElement.style.removeProperty('--gap');
  ax=Math.round(W/2);aH=W>900?Math.min(H*.5,460):Math.min(H*.36,W*.62);
- ANC=anchorDots(cs/aH).map(d=>Object.assign(d,mk()));
- SEA=sea();TW=new Int32Array(W);
+ ANC=anchorDots(Math.max(3,Math.round(pitch*.036))/aH).map(d=>Object.assign(d,mk()));
+ SEA=paint(false);CHART=paint(true);TW=new Int32Array(W);
  end.style.height=(H-(W>900?H*.2:H*.12))+'px';
  t0=0;req();
 }
 function chain(now){
  if(!t0)t0=now;
- buf.fill(0);
+ buf.set(CHART);
  const sy=scrollY,top=Math.max(intro.getBoundingClientRect().bottom-20,0);
  /* the footer is deep water with a wavy surface; the chain ends in the anchor's ring, just under it */
- const fy=end.getBoundingClientRect().top,ringY=fy+(W>900?H*.11:H*.07),lastC=ringY-pitch*.6;
+ const fy=end.getBoundingClientRect().top,ringY=fy+(W>900?H*.11:H*.07),lastC=ringY-pitch*.6,inked=(x,y)=>y<fy+Math.sin(x/26)*7;
  /* phase the links so the last one is edge-on and hooks into the ring */
  const off=(((lastC+sy-pitch)%(2*pitch))+2*pitch)%(2*pitch);
  if(fy<H){
@@ -190,7 +232,8 @@ function chain(now){
   if(!reduce)en=Math.max(en,push(q,x,y,m.x,m.y,R,spd));
   const px=Math.floor(x+q.ox+.5),py=Math.floor(y+q.oy+.5);
   if(px<0||py<0||px>W-cs||py>H-cs)continue;
-  for(let a=0;a<cs;a++){const o=(py+a)*W+px;for(let b=0;b<cs;b++)buf[o+b]=BONE}
+  const col=inked(px,py)?INK:BONE;
+  for(let a=0;a<cs;a++){const o=(py+a)*W+px;for(let b=0;b<cs;b++)buf[o+b]=col}
  }
  /* the anchor assembles out of loose dots as the footer comes into view, then sways gently */
  const made=reduce?(ringY<H?1:0):clamp((H-ringY)/(H*.5),0,1);
@@ -203,7 +246,8 @@ function chain(now){
    if(!reduce)en=Math.max(en,push(q,x,y,m.x,m.y,R,spd));
    const px=Math.floor(x+q.ox+.5),py=Math.floor(y+q.oy+.5);
    if(px<0||py<0||px>W-cs||py>H-cs)continue;
-   for(let a=0;a<cs;a++){const o=(py+a)*W+px;for(let b=0;b<cs;b++)buf[o+b]=BONE}
+   const col=inked(px,py)?INK:BONE;
+   for(let a=0;a<cs;a++){const o=(py+a)*W+px;for(let b=0;b<cs;b++)buf[o+b]=col}
   }
  }
  ctx.putImageData(img,0,0);
@@ -219,9 +263,9 @@ function tick(now){
 }
 function req(){if(!raf)raf=requestAnimationFrame(tick)}
 addEventListener('scroll',req,{passive:true});
-addEventListener('resize',()=>{clearTimeout(build.t);build.t=setTimeout(build,150)});
+addEventListener('resize',()=>{clearTimeout(build.t);build.t=setTimeout(()=>{build();drawNets()},150)});
 addEventListener('load',req);
-if(document.fonts)document.fonts.ready.then(req);
+if(document.fonts)document.fonts.ready.then(()=>{drawNets();req()});
 build();
 
 /* ---- footer: back to the top ---- */
